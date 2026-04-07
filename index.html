@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartSeat — Exam Seating Arrangement System</title>
+<style>
+  :root {
+    --navy: #1E2761; --ice: #CADCFC; --white: #ffffff;
+    --teal: #028090; --mint: #02C39A; --coral: #F96167;
+    --amber: #F9E795; --bg: #f4f6fb; --text: #1a1a2e;
+    --muted: #6b7280; --border: #e2e8f0; --card: #ffffff;
+    --success: #059669; --warn: #d97706; --danger: #dc2626;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* HEADER */
+  .header { background: var(--navy); color: white; padding: 0 2rem; display: flex; align-items: center; gap: 1rem; height: 60px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+  .logo { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.5px; }
+  .logo span { color: var(--mint); }
+  .badge { background: var(--teal); font-size: 11px; padding: 2px 10px; border-radius: 20px; margin-left: 4px; }
+  .header-right { margin-left: auto; display: flex; gap: 0.5rem; align-items: center; font-size: 13px; color: var(--ice); }
+
+  /* LAYOUT */
+  .container { display: grid; grid-template-columns: 320px 1fr; min-height: calc(100vh - 60px); }
+  .sidebar { background: white; border-right: 1px solid var(--border); padding: 1.5rem; overflow-y: auto; }
+  .main { padding: 1.5rem; overflow-y: auto; }
+
+  /* SIDEBAR */
+  .sidebar h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 1rem; }
+  .form-group { margin-bottom: 1rem; }
+  .form-group label { font-size: 13px; font-weight: 500; color: var(--text); display: block; margin-bottom: 4px; }
+  .form-group input, .form-group select { width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; outline: none; transition: border 0.2s; background: #fafafa; }
+  .form-group input:focus, .form-group select:focus { border-color: var(--teal); background: white; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 1.25rem 0; }
+  .novelty-box { background: linear-gradient(135deg, #e0f7f4, #f0fdf4); border: 1px solid var(--mint); border-radius: 10px; padding: 12px; margin-bottom: 1rem; }
+  .novelty-box .n-title { font-size: 11px; font-weight: 700; color: var(--teal); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .novelty-box p { font-size: 12px; color: #065f46; line-height: 1.5; }
+  .btn { width: 100%; padding: 11px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+  .btn-primary { background: var(--navy); color: white; }
+  .btn-primary:hover { background: #2d3f8a; }
+  .btn-secondary { background: var(--bg); color: var(--text); border: 1px solid var(--border); margin-top: 8px; }
+  .btn-secondary:hover { background: var(--border); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* MAIN AREA */
+  .tabs { display: flex; gap: 4px; margin-bottom: 1.5rem; background: white; padding: 4px; border-radius: 12px; border: 1px solid var(--border); width: fit-content; }
+  .tab { padding: 7px 18px; border: none; border-radius: 9px; background: transparent; font-size: 13px; font-weight: 500; cursor: pointer; color: var(--muted); transition: all 0.2s; }
+  .tab.active { background: var(--navy); color: white; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* STATS */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 1.5rem; }
+  .stat-card { background: white; border-radius: 12px; padding: 16px; border: 1px solid var(--border); }
+  .stat-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .stat-val { font-size: 28px; font-weight: 700; color: var(--navy); }
+  .stat-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .stat-card.green .stat-val { color: var(--success); }
+  .stat-card.warn .stat-val { color: var(--warn); }
+  .stat-card.red .stat-val { color: var(--danger); }
+
+  /* ROOM TABS */
+  .room-tabs { display: flex; gap: 6px; margin-bottom: 1rem; flex-wrap: wrap; }
+  .room-tab { padding: 6px 16px; border: 1px solid var(--border); border-radius: 20px; font-size: 12px; cursor: pointer; background: white; transition: all 0.2s; }
+  .room-tab.active { background: var(--teal); color: white; border-color: var(--teal); }
+  .room-tab.conflict { border-color: var(--warn); color: var(--warn); }
+  .room-tab.active.conflict { background: var(--warn); color: white; border-color: var(--warn); }
+
+  /* SEATING GRID */
+  .classroom-meta { background: white; border-radius: 12px; padding: 16px 20px; border: 1px solid var(--border); margin-bottom: 1rem; display: flex; align-items: center; gap: 2rem; }
+  .meta-item { font-size: 13px; color: var(--muted); }
+  .meta-item strong { color: var(--text); }
+  .board { background: var(--navy); color: white; border-radius: 8px; padding: 6px 20px; font-size: 12px; font-weight: 600; letter-spacing: 1px; text-align: center; margin-bottom: 0.75rem; }
+  .aisle-label { text-align: center; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .seat-grid-container { overflow-x: auto; }
+  .seat-grid { display: inline-grid; gap: 6px; }
+  .seat { width: 70px; height: 56px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; border: 1px solid var(--border); background: #f8fafc; color: var(--muted); transition: all 0.15s; cursor: default; }
+  .seat.occupied { background: #eff6ff; border-color: #93c5fd; color: var(--navy); }
+  .seat.occupied:hover { background: #dbeafe; transform: scale(1.05); }
+  .seat.conflict { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+  .seat.empty { border-style: dashed; }
+  .seat .roll { font-size: 12px; font-weight: 700; }
+  .seat .pos { font-size: 9px; opacity: 0.6; margin-top: 1px; }
+  .row-label { display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--muted); width: 20px; }
+
+  /* NOVELTY FEATURE PANEL */
+  .novel-panel { background: white; border-radius: 12px; border: 1px solid var(--border); padding: 1.25rem; margin-bottom: 1rem; }
+  .novel-panel h3 { font-size: 14px; font-weight: 600; color: var(--teal); margin-bottom: 0.75rem; display: flex; align-items: center; gap: 6px; }
+  .sensor-sim { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; margin-top: 0.75rem; }
+  .sensor-node { border-radius: 8px; padding: 10px 8px; text-align: center; border: 1px solid var(--border); background: #f8fafc; font-size: 11px; cursor: pointer; transition: all 0.2s; }
+  .sensor-node.present { background: #d1fae5; border-color: #6ee7b7; color: #065f46; }
+  .sensor-node.absent { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+  .sensor-node.unmarked { background: #f8fafc; color: var(--muted); }
+  .sensor-node .sn-roll { font-weight: 700; font-size: 12px; }
+  .sensor-node .sn-status { font-size: 9px; margin-top: 2px; }
+
+  /* VIOLATION LIST */
+  .viol-list { background: #fff8ed; border: 1px solid #f59e0b; border-radius: 10px; padding: 12px; margin-top: 1rem; }
+  .viol-list h4 { font-size: 13px; color: #92400e; margin-bottom: 8px; }
+  .viol-item { font-size: 12px; color: #78350f; padding: 3px 0; display: flex; gap: 8px; align-items: center; }
+  .viol-dot { width: 6px; height: 6px; background: var(--warn); border-radius: 50%; flex-shrink: 0; }
+
+  /* EMPTY STATE */
+  .empty-state { text-align: center; padding: 4rem 2rem; color: var(--muted); }
+  .empty-state .es-icon { font-size: 3rem; margin-bottom: 1rem; }
+  .empty-state h3 { font-size: 1.1rem; color: var(--text); margin-bottom: 0.5rem; }
+  .empty-state p { font-size: 13px; max-width: 300px; margin: 0 auto; }
+
+  /* LEGEND */
+  .legend { display: flex; gap: 16px; margin-bottom: 1rem; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .legend-dot { width: 14px; height: 14px; border-radius: 4px; }
+
+  /* PRINT / EXPORT */
+  .toolbar { display: flex; gap: 8px; margin-bottom: 1rem; flex-wrap: wrap; }
+  .tool-btn { padding: 7px 14px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; background: white; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+  .tool-btn:hover { background: var(--bg); }
+
+  /* ALGORITHM VIZ */
+  .algo-steps { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .algo-step { background: white; border-radius: 10px; border: 1px solid var(--border); padding: 14px; position: relative; }
+  .step-num { width: 28px; height: 28px; border-radius: 50%; background: var(--navy); color: white; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; margin-bottom: 10px; }
+  .step-title { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .step-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .step-tag { font-size: 10px; background: #eff6ff; color: var(--navy); padding: 2px 8px; border-radius: 10px; display: inline-block; margin-top: 8px; }
+
+  /* NOVELTY BADGE */
+  .novelty-badge { background: linear-gradient(90deg, #02C39A, #028090); color: white; font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 600; }
+
+  @media print {
+    .header, .sidebar, .tabs, .toolbar, .room-tabs { display: none !important; }
+    .container { display: block; }
+    .main { padding: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">Smart<span>Seat</span> <span class="badge">v1.0</span></div>
+  <div style="font-size:12px; color:var(--ice); margin-left: 12px;">Microprocessor-Based Exam Seating Arrangement System</div>
+  <div class="header-right">
+    <span class="novelty-badge">★ IoT Novelty Feature</span>
+    &nbsp;|&nbsp; Dept. of ECE
+  </div>
+</div>
+
+<div class="container">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <h2>Configuration</h2>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Roll No. Start</label>
+        <input type="number" id="rollStart" value="101" min="1">
+      </div>
+      <div class="form-group">
+        <label>Roll No. End</label>
+        <input type="number" id="rollEnd" value="180" min="1">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Rows / Room</label>
+        <input type="number" id="rows" value="6" min="1" max="20">
+      </div>
+      <div class="form-group">
+        <label>Columns / Room</label>
+        <input type="number" id="cols" value="7" min="1" max="20">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Number of Classrooms</label>
+      <input type="number" id="rooms" value="3" min="1" max="10">
+    </div>
+
+    <div class="form-group">
+      <label>Department / Exam</label>
+      <input type="text" id="dept" value="B.E. ECE — Mid Semester I">
+    </div>
+
+    <hr class="divider">
+    <div class="novelty-box">
+      <div class="n-title">★ Novelty: IoT Attendance Module</div>
+      <p>After generating the plan, switch to the <strong>IoT Attendance</strong> tab to simulate RFID/IR sensor-based real-time attendance marking — the patent-worthy feature!</p>
+    </div>
+
+    <button class="btn btn-primary" onclick="generate()">⚙ Generate Seating Plan</button>
+    <button class="btn btn-secondary" onclick="exportCSV()">↓ Export as CSV</button>
+    <button class="btn btn-secondary" onclick="window.print()">⎙ Print Plan</button>
+
+    <hr class="divider">
+    <div style="font-size:11px; color: var(--muted); line-height:1.6;">
+      <strong>Algorithm:</strong> Greedy interleaved distribution<br>
+      <strong>Constraint:</strong> No consecutive roll numbers adjacent<br>
+      <strong>Microprocessor role:</strong> Control unit for data processing, constraint checking & IoT sensor polling
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('seating')">Seating Plan</button>
+      <button class="tab" onclick="switchTab('algo')">Algorithm View</button>
+      <button class="tab" onclick="switchTab('iot')">IoT Attendance</button>
+    </div>
+
+    <!-- SEATING TAB -->
+    <div class="tab-panel active" id="tab-seating">
+      <div id="seating-empty" class="empty-state">
+        <div class="es-icon">🪑</div>
+        <h3>No plan generated yet</h3>
+        <p>Fill in the configuration on the left and click <strong>Generate Seating Plan</strong> to begin.</p>
+      </div>
+      <div id="seating-content" style="display:none">
+        <div class="stats-grid" id="statsGrid"></div>
+        <div class="toolbar">
+          <button class="tool-btn" onclick="highlightConflicts()">⚠ Highlight Conflicts</button>
+          <button class="tool-btn" onclick="clearHighlights()">✕ Clear Highlights</button>
+          <button class="tool-btn" onclick="showSummaryTable()">≡ Summary Table</button>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#eff6ff;border:1px solid #93c5fd"></div> Occupied</div>
+          <div class="legend-item"><div class="legend-dot" style="border:1px dashed var(--border);background:#f8fafc"></div> Empty</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#fef3c7;border:1px solid #f59e0b"></div> Conflict (adjacent consecutive)</div>
+        </div>
+        <div class="room-tabs" id="roomTabs"></div>
+        <div class="classroom-meta" id="classroomMeta"></div>
+        <div class="board">📋 BLACKBOARD / FRONT OF ROOM</div>
+        <div class="seat-grid-container">
+          <div class="seat-grid" id="seatGrid"></div>
+        </div>
+        <div id="violationList"></div>
+      </div>
+    </div>
+
+    <!-- ALGO TAB -->
+    <div class="tab-panel" id="tab-algo">
+      <h3 style="margin-bottom:1rem;font-size:16px;">Algorithm & Microprocessor Flow</h3>
+      <div class="algo-steps">
+        <div class="algo-step">
+          <div class="step-num">1</div>
+          <div class="step-title">Input Collection</div>
+          <div class="step-desc">Microprocessor reads roll number range, classroom dimensions, and room count from input registers.</div>
+          <span class="step-tag">I/O Unit</span>
+        </div>
+        <div class="algo-step">
+          <div class="step-num">2</div>
+          <div class="step-title">Roll Number Array Init</div>
+          <div class="step-desc">Sequential roll numbers loaded into memory array. Total student count computed: end − start + 1.</div>
+          <span class="step-tag">Memory Unit</span>
+        </div>
+        <div class="algo-step">
+          <div class="step-num">3</div>
+          <div class="step-title">Greedy Interleaved Allocation</div>
+          <div class="step-desc">Each student i is mapped to room (i % numRooms). This ensures consecutive rolls are split across different classrooms by default.</div>
+          <span class="step-tag">ALU — Greedy</span>
+        </div>
+        <div class="algo-step">
+          <div class="step-num">4</div>
+          <div class="step-title">Seat Position Mapping</div>
+          <div class="step-desc">Within each room, students are placed column-first. Seat = (posInRoom / cols) row, (posInRoom % cols) column.</div>
+          <span class="step-tag">Control Unit</span>
+        </div>
+        <div class="algo-step">
+          <div class="step-num">5</div>
+          <div class="step-title">Constraint Checking</div>
+          <div class="step-desc">For every occupied seat, check right-neighbor and down-neighbor. If |roll[i] − roll[neighbor]| = 1, flag as conflict.</div>
+          <span class="step-tag">ALU — Constraint</span>
+        </div>
+        <div class="algo-step">
+          <div class="step-num">6</div>
+          <div class="step-title">Output Generation</div>
+          <div class="step-desc">Microprocessor writes final classroom-wise seating map to output display / memory. IoT module activated for real-time attendance.</div>
+          <span class="step-tag">Output Unit</span>
+        </div>
+      </div>
+
+      <div style="margin-top:1.5rem; background:white; border-radius:12px; border:1px solid var(--border); padding:1.25rem;">
+        <h3 style="font-size:14px; margin-bottom:12px;">Complexity Analysis</h3>
+        <table style="width:100%; font-size:13px; border-collapse:collapse;">
+          <tr style="background:var(--bg);">
+            <th style="text-align:left;padding:8px 10px;border-radius:6px 0 0 6px;">Operation</th>
+            <th style="padding:8px 10px;">Time Complexity</th>
+            <th style="padding:8px 10px;border-radius:0 6px 6px 0;">Space Complexity</th>
+          </tr>
+          <tr><td style="padding:8px 10px;border-top:1px solid var(--border);">Roll array creation</td><td style="padding:8px 10px;text-align:center;border-top:1px solid var(--border);">O(n)</td><td style="padding:8px 10px;text-align:center;border-top:1px solid var(--border);">O(n)</td></tr>
+          <tr><td style="padding:8px 10px;border-top:1px solid var(--border);">Greedy allocation</td><td style="padding:8px 10px;text-align:center;border-top:1px solid var(--border);">O(n)</td><td style="padding:8px 10px;text-align:center;border-top:1px solid var(--border);">O(n)</td></tr>
+          <tr><td style="padding:8px 10px;border-top:1px solid var(--border);">Constraint checking</td><td style="padding:8px 10px;text-align:center;border-top:1px solid var(--border);">O(n)</td><td style="padding:8px 10px;text-align:center;border-top:1px solid var(--border);">O(1)</td></tr>
+          <tr style="font-weight:600;"><td style="padding:8px 10px;border-top:1px solid var(--border);">Total</td><td style="padding:8px 10px;text-align:center;border-top:1px solid var(--border);">O(n)</td><td style="padding:8px 10px;text-align:center;border-top:1px solid var(--border);">O(n)</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- IOT ATTENDANCE TAB -->
+    <div class="tab-panel" id="tab-iot">
+      <div class="novel-panel">
+        <h3>★ IoT-Based Real-Time Attendance (Patent Novelty)</h3>
+        <p style="font-size:13px; color:var(--muted); margin-bottom:0.75rem;">
+          Microprocessor polls RFID/IR sensors at each seat. When a student sits, sensor triggers an interrupt → microprocessor reads roll number → marks attendance automatically. Click seats below to simulate sensor triggers.
+        </p>
+        <div style="display:flex; gap:1rem; flex-wrap:wrap; font-size:12px; margin-bottom:0.75rem;">
+          <span style="background:#d1fae5;padding:4px 10px;border-radius:6px;color:#065f46;font-weight:600;">🟢 Present (sensor triggered)</span>
+          <span style="background:#fee2e2;padding:4px 10px;border-radius:6px;color:#991b1b;font-weight:600;">🔴 Absent (no signal)</span>
+          <span style="background:#f1f5f9;padding:4px 10px;border-radius:6px;color:var(--muted);font-weight:600;">⬜ Unmarked</span>
+        </div>
+        <div style="font-size:12px; background:#f0fdf4; border:1px solid var(--mint); border-radius:8px; padding:10px;">
+          <strong>Microprocessor Workflow:</strong> Sensor Array → GPIO Interrupt → µP reads seat ID → Lookup roll number from seating map → Mark attendance register → Update display
+        </div>
+      </div>
+      <div id="iot-empty" class="empty-state">
+        <div class="es-icon">📡</div>
+        <h3>Generate a seating plan first</h3>
+        <p>The IoT attendance module requires an active seating plan.</p>
+      </div>
+      <div id="iot-content" style="display:none;">
+        <div class="stats-grid" id="iotStats"></div>
+        <div style="margin-bottom:1rem; display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="tool-btn" onclick="autoScanAll()">▶ Auto-Scan (simulate µP poll)</button>
+          <button class="tool-btn" onclick="clearAttendance()">↺ Reset Attendance</button>
+        </div>
+        <div class="room-tabs" id="iotRoomTabs"></div>
+        <div class="sensor-sim" id="sensorGrid"></div>
+        <div id="attendanceLog" style="margin-top:1rem; background:white; border-radius:10px; border:1px solid var(--border); padding:1rem; max-height:180px; overflow-y:auto; font-family:monospace; font-size:12px; color:var(--muted);"></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+let planData = [];
+let attendanceData = {};
+let currentRoom = 0;
+let iotRoom = 0;
+let logLines = [];
+
+function switchTab(t) {
+  document.querySelectorAll('.tab').forEach((el, i) => el.classList.toggle('active', ['seating','algo','iot'][i] === t));
+  document.querySelectorAll('.tab-panel').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + t).classList.add('active');
+}
+
+function generate() {
+  const start = +document.getElementById('rollStart').value;
+  const end   = +document.getElementById('rollEnd').value;
+  const rows  = +document.getElementById('rows').value;
+  const cols  = +document.getElementById('cols').value;
+  const rooms = +document.getElementById('rooms').value;
+  const dept  = document.getElementById('dept').value;
+
+  if (!start || !end || start > end || !rows || !cols || !rooms) { alert('Please fill all fields correctly.'); return; }
+  const total = end - start + 1;
+  const cap   = rows * cols;
+  if (total > cap * rooms) { alert(`Not enough seats! ${total} students but only ${cap * rooms} seats.`); return; }
+
+  const rolls = Array.from({length: total}, (_, i) => start + i);
+  planData = allocate(rolls, rows, cols, rooms);
+  attendanceData = {};
+  rolls.forEach(r => attendanceData[r] = 'unmarked');
+
+  renderSeating(planData, rows, cols, rooms, dept);
+  renderIoT(planData, rooms);
+  document.getElementById('seating-empty').style.display = 'none';
+  document.getElementById('seating-content').style.display = 'block';
+}
+
+function allocate(rolls, rows, cols, rooms) {
+  const cap = rows * cols;
+  const classrooms = Array.from({length: rooms}, () => Array(cap).fill(null));
+  rolls.forEach((roll, i) => {
+    const room = i % rooms;
+    const pos  = Math.floor(i / rooms);
+    if (pos < cap) classrooms[room][pos] = roll;
+  });
+  return classrooms;
+}
+
+function getConflicts(classroom, rows, cols) {
+  const v = [];
+  for (let i = 0; i < classroom.length; i++) {
+    if (!classroom[i]) continue;
+    const col = i % cols;
+    if (col + 1 < cols && classroom[i+1] && Math.abs(classroom[i] - classroom[i+1]) === 1) v.push([i, i+1]);
+    if (i + cols < classroom.length && classroom[i+cols] && Math.abs(classroom[i] - classroom[i+cols]) === 1) v.push([i, i+cols]);
+  }
+  return v;
+}
+
+function renderSeating(plan, rows, cols, rooms, dept) {
+  const allConflicts = plan.flatMap(c => getConflicts(c, rows, cols));
+  const occupied = plan.flat().filter(Boolean).length;
+  document.getElementById('statsGrid').innerHTML = `
+    <div class="stat-card"><div class="stat-label">Total Students</div><div class="stat-val">${occupied}</div><div class="stat-sub">${dept}</div></div>
+    <div class="stat-card"><div class="stat-label">Classrooms Used</div><div class="stat-val">${rooms}</div><div class="stat-sub">${rows}×${cols} each</div></div>
+    <div class="stat-card ${allConflicts.length===0?'green':'warn'}"><div class="stat-label">Adjacent Conflicts</div><div class="stat-val">${allConflicts.length}</div><div class="stat-sub">${allConflicts.length===0?'✔ All clear':'⚠ Review needed'}</div></div>
+    <div class="stat-card"><div class="stat-label">Fill Rate</div><div class="stat-val">${Math.round(occupied/(rows*cols*rooms)*100)}%</div><div class="stat-sub">${rows*cols*rooms - occupied} seats empty</div></div>
+  `;
+  const tabs = document.getElementById('roomTabs');
+  tabs.innerHTML = '';
+  plan.forEach((c, i) => {
+    const cv = getConflicts(c, rows, cols);
+    const btn = document.createElement('button');
+    btn.className = 'room-tab' + (i===0?' active':'') + (cv.length?' conflict':'');
+    btn.textContent = `Room ${i+1}${cv.length ? ' ⚠' : ''}`;
+    btn.onclick = () => { currentRoom = i; renderRoom(i, rows, cols); document.querySelectorAll('.room-tab').forEach((b,j) => b.classList.toggle('active', j===i)); };
+    tabs.appendChild(btn);
+  });
+  currentRoom = 0;
+  renderRoom(0, rows, cols);
+}
+
+function renderRoom(idx, rows, cols) {
+  const classroom = planData[idx];
+  const conflicts = getConflicts(classroom, rows, cols);
+  const conflictSeats = new Set(conflicts.flat());
+  const occupied = classroom.filter(Boolean).length;
+  const grid = document.getElementById('seatGrid');
+  grid.style.gridTemplateColumns = `repeat(${cols}, 70px)`;
+  grid.innerHTML = '';
+  classroom.forEach((roll, i) => {
+    const r = Math.floor(i/cols)+1, c = i%cols+1;
+    const div = document.createElement('div');
+    div.className = 'seat' + (roll ? (conflictSeats.has(i) ? ' conflict' : ' occupied') : ' empty');
+    div.innerHTML = roll ? `<span class="roll">${roll}</span><span class="pos">R${r}C${c}</span>` : `<span class="pos">R${r}C${c}</span>`;
+    div.title = roll ? `Roll: ${roll} | Row ${r}, Col ${c}` : 'Empty';
+    grid.appendChild(div);
+  });
+  const rows2 = Math.ceil(classroom.length/cols);
+  document.getElementById('classroomMeta').innerHTML = `
+    <div class="meta-item">Room <strong>${idx+1}</strong></div>
+    <div class="meta-item">Occupied: <strong>${occupied}</strong></div>
+    <div class="meta-item">Empty: <strong>${classroom.length - occupied}</strong></div>
+    <div class="meta-item">Conflicts: <strong style="color:${conflicts.length?'var(--warn)':'var(--success)'}">${conflicts.length}</strong></div>
+    <div class="meta-item">Layout: <strong>${rows2}×${cols}</strong></div>
+  `;
+  const vl = document.getElementById('violationList');
+  if (conflicts.length) {
+    vl.innerHTML = `<div class="viol-list"><h4>⚠ Adjacent Consecutive Roll Pairs</h4>${conflicts.map(([a,b]) => `<div class="viol-item"><div class="viol-dot"></div>Roll ${classroom[a]} and ${classroom[b]} are adjacent (seats ${a+1} & ${b+1})</div>`).join('')}</div>`;
+  } else { vl.innerHTML = ''; }
+}
+
+function highlightConflicts() { document.querySelectorAll('.seat.conflict').forEach(s => { s.style.boxShadow='0 0 0 2px orange'; }); }
+function clearHighlights() { document.querySelectorAll('.seat').forEach(s => s.style.boxShadow=''); }
+
+function renderIoT(plan, rooms) {
+  document.getElementById('iot-empty').style.display = 'none';
+  document.getElementById('iot-content').style.display = 'block';
+  const tabs = document.getElementById('iotRoomTabs');
+  tabs.innerHTML = '';
+  plan.forEach((_, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'room-tab' + (i===0?' active':'');
+    btn.textContent = `Room ${i+1}`;
+    btn.onclick = () => { iotRoom = i; renderSensors(i); document.querySelectorAll('#iotRoomTabs .room-tab').forEach((b,j) => b.classList.toggle('active', j===i)); };
+    tabs.appendChild(btn);
+  });
+  iotRoom = 0;
+  renderSensors(0);
+  updateIotStats();
+}
+
+function renderSensors(idx) {
+  const classroom = planData[idx];
+  const grid = document.getElementById('sensorGrid');
+  grid.innerHTML = '';
+  classroom.filter(Boolean).forEach(roll => {
+    const status = attendanceData[roll] || 'unmarked';
+    const div = document.createElement('div');
+    div.className = `sensor-node ${status}`;
+    div.id = `sensor-${roll}`;
+    div.innerHTML = `<div class="sn-roll">${roll}</div><div class="sn-status">${status==='present'?'🟢 Present':status==='absent'?'🔴 Absent':'⬜ Tap'}</div>`;
+    div.onclick = () => toggleSensor(roll);
+    grid.appendChild(div);
+  });
+}
+
+function toggleSensor(roll) {
+  const cur = attendanceData[roll];
+  const next = cur === 'unmarked' ? 'present' : cur === 'present' ? 'absent' : 'unmarked';
+  attendanceData[roll] = next;
+  const node = document.getElementById(`sensor-${roll}`);
+  node.className = `sensor-node ${next}`;
+  node.querySelector('.sn-status').textContent = next==='present'?'🟢 Present':next==='absent'?'🔴 Absent':'⬜ Tap';
+  addLog(`[µP IRQ] Seat ${roll} → ${next.toUpperCase()}`);
+  updateIotStats();
+}
+
+function autoScanAll() {
+  addLog('[µP] Starting auto-scan of all sensor nodes...');
+  const rolls = planData.flat().filter(Boolean);
+  let i = 0;
+  const interval = setInterval(() => {
+    if (i >= rolls.length) { clearInterval(interval); addLog('[µP] Auto-scan complete.'); updateIotStats(); return; }
+    const roll = rolls[i];
+    attendanceData[roll] = Math.random() > 0.15 ? 'present' : 'absent';
+    addLog(`[µP IRQ] Seat ${roll} → ${attendanceData[roll].toUpperCase()}`);
+    i++;
+    renderSensors(iotRoom);
+    updateIotStats();
+  }, 80);
+}
+
+function clearAttendance() {
+  Object.keys(attendanceData).forEach(k => attendanceData[k] = 'unmarked');
+  logLines = [];
+  document.getElementById('attendanceLog').innerHTML = '';
+  renderSensors(iotRoom);
+  updateIotStats();
+}
+
+function updateIotStats() {
+  const vals = Object.values(attendanceData);
+  const total = vals.length, present = vals.filter(v=>v==='present').length, absent = vals.filter(v=>v==='absent').length, unmarked = vals.filter(v=>v==='unmarked').length;
+  document.getElementById('iotStats').innerHTML = `
+    <div class="stat-card"><div class="stat-label">Total Registered</div><div class="stat-val">${total}</div></div>
+    <div class="stat-card green"><div class="stat-label">Present</div><div class="stat-val">${present}</div><div class="stat-sub">${total?Math.round(present/total*100):0}%</div></div>
+    <div class="stat-card red"><div class="stat-label">Absent</div><div class="stat-val">${absent}</div></div>
+    <div class="stat-card warn"><div class="stat-label">Unmarked</div><div class="stat-val">${unmarked}</div></div>
+  `;
+}
+
+function addLog(msg) {
+  logLines.push(`${new Date().toLocaleTimeString()} ${msg}`);
+  if (logLines.length > 40) logLines.shift();
+  const el = document.getElementById('attendanceLog');
+  el.innerHTML = logLines.join('<br>');
+  el.scrollTop = el.scrollHeight;
+}
+
+function exportCSV() {
+  if (!planData.length) { alert('Generate a plan first.'); return; }
+  const rows2 = +document.getElementById('rows').value, cols = +document.getElementById('cols').value;
+  let csv = 'Room,Seat,Row,Column,Roll Number\n';
+  planData.forEach((cls, ri) => {
+    cls.forEach((roll, i) => {
+      if (roll) csv += `Room ${ri+1},${i+1},${Math.floor(i/cols)+1},${i%cols+1},${roll}\n`;
+    });
+  });
+  const a = document.createElement('a');
+  a.href = 'data:text/csv,' + encodeURIComponent(csv);
+  a.download = 'seating_plan.csv';
+  a.click();
+}
+
+function showSummaryTable() {
+  const rows2 = +document.getElementById('rows').value, cols = +document.getElementById('cols').value;
+  let html = '<table style="width:100%;border-collapse:collapse;font-size:13px;">';
+  html += '<tr style="background:var(--navy);color:white;"><th style="padding:8px;">Room</th><th>Students</th><th>Conflicts</th><th>Fill %</th></tr>';
+  planData.forEach((c, i) => {
+    const occ = c.filter(Boolean).length, conf = getConflicts(c, rows2, cols).length, cap = rows2*cols;
+    html += `<tr style="border-bottom:1px solid var(--border);"><td style="padding:8px;">Room ${i+1}</td><td>${occ}</td><td style="color:${conf?'var(--warn)':'var(--success)'};">${conf}</td><td>${Math.round(occ/cap*100)}%</td></tr>`;
+  });
+  html += '</table>';
+  const win = window.open('', '_blank', 'width=500,height=400');
+  win.document.write(`<html><body style="font-family:system-ui;padding:20px;">${html}</body></html>`);
+}
+
+// Auto-generate on load for demo
+window.onload = () => generate();
+</script>
+</body>
+</html>
